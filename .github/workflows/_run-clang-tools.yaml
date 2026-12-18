@@ -29,11 +29,9 @@ jobs:
         with:
           cmakeVersion: "~3.22.0" # for Ubuntu 22.04
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.9"
-
       - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-python
 
       - run: .github/scripts/setup-deps.sh
 
@@ -74,11 +72,9 @@ jobs:
       #   with:
       #     cmakeVersion: "~3.22.0" # for Ubuntu 22.04
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.9"
-
       - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-python
 
       - name: Configure with cmake
         run: |

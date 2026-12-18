@@ -180,6 +180,23 @@ TEST_F(CifLexerTest, UnmatchedQuotes) {
   };
 }
 
+TEST_F(CifLexerTest, ControlCharacters) {
+  set_data({
+      "data_a\177b",
+      "DATA_\001",
+      "save_a\037b",
+      "_t\177x \177abc",
+  });
+
+  expected_ = {
+    {  "a\177b",  CifToken::kData },
+    {    "\001",  CifToken::kData },
+    {  "a\037b",  CifToken::kSave },
+    { "_t\177x",   CifToken::kTag },
+    { "\177abc", CifToken::kValue },
+  };
+}
+
 TEST_F(CifLexerTest, TextField) {
   set_data({
       "data_verbatim_test",
@@ -775,6 +792,33 @@ data_publication
   EXPECT_PRED2(str_case_contains, block.error_msg(), "unterminated quote");
 }
 
+TEST(CifParseTest, HeadingAfterPendingTag) {
+  std::stringstream data;
+  data.str("data_ok\n_x.y\ndata_a\177b\n_z.w 2\n");
+  CifParser parser(data);
+
+  ParseResult<CifBlock> first = parser.next();
+  ASSERT_TRUE(first) << first.error_msg();
+  EXPECT_EQ(first->name(), "ok");
+
+  ParseResult<CifBlock> second = parser.next();
+  ASSERT_TRUE(second) << second.error_msg();
+  EXPECT_EQ(second->name(), "a\177b");
+  EXPECT_EQ(second->data().total_cols(), 1);
+}
+
+TEST(CifParseTest, NonAsciiTag) {
+  std::stringstream data;
+  data.str("data_blk\n_a.\xed\x95\x9c 1\n");
+
+  CifParser parser(data);
+  ParseResult<CifBlock> block = parser.next();
+
+  ASSERT_TRUE(block) << block.error_msg();
+  ASSERT_EQ(block->data().size(), 1);
+  EXPECT_EQ(block->data()[0].keys()[0], "_a.\xed\x95\x9c");
+}
+
 // ---------------------------------------------------------------------------
 // Writer tests
 // ---------------------------------------------------------------------------
@@ -887,6 +931,7 @@ TEST(CifWriteValueTest, Quoted) {
   EXPECT_EQ(write_value(CifValue::generic(".")), "'.'");
   // reserved words
   EXPECT_EQ(write_value(CifValue::generic("data_x")), "'data_x'");
+  EXPECT_EQ(write_value(CifValue::generic("data_a\177b")), "'data_a\177b'");
   EXPECT_EQ(write_value(CifValue::generic("loop_")), "'loop_'");
   EXPECT_EQ(write_value(CifValue::generic("GLOBAL_")), "'GLOBAL_'");
 }
@@ -934,6 +979,8 @@ TEST(CifWriteValueTest, RoundTrip) {
                              "?",
                              ".",
                              "data_x",
+                             "data_a\177b",
+                             "\177abc",
                              "loop_",
                              "a' b",
                              "a\" b",
@@ -1325,35 +1372,52 @@ TEST(CifFrameValidateTest, RejectsMalformed) {
   // 2 keys but a single data value -> inconsistent table.
   std::vector<CifTable> itv;
   itv.push_back(make_table({ "_a", "_b" }, { { CifValue::generic("1") } }));
-  EXPECT_PRED2(str_case_contains, CifFrame(std::move(itv), "blk").validate(),
-               "inconsistent");
+  EXPECT_PRED2(str_case_contains,
+               CifFrame(std::move(itv), "blk").validate(false), "inconsistent");
 
   // duplicate key across the frame.
   std::vector<CifTable> dtv;
   dtv.push_back(make_table({ "_a" }, { { CifValue::generic("1") } }));
   dtv.push_back(make_table({ "_a" }, { { CifValue::generic("2") } }));
-  EXPECT_PRED2(str_case_contains, CifFrame(std::move(dtv), "blk").validate(),
-               "duplicate");
+  EXPECT_PRED2(str_case_contains,
+               CifFrame(std::move(dtv), "blk").validate(false), "duplicate");
 
   // malformed key name.
   std::vector<CifTable> ktv;
   ktv.push_back(make_table({ "bad key" }, { { CifValue::generic("1") } }));
   CifFrame kframe(std::move(ktv), "blk");
-  EXPECT_PRED2(str_case_contains, kframe.validate(), "invalid cif key");
-  // non-recursive skips per-table checks (assumes tables already validated).
+  EXPECT_PRED2(str_case_contains, kframe.validate(true), "invalid cif key");
   EXPECT_EQ(kframe.validate(false), "");
 
-  // a well-formed frame validates clean.
-  std::vector<CifTable> otv;
-  otv.push_back(make_table({ "_a.x" }, { { CifValue::generic("1") } }));
-  EXPECT_EQ(CifFrame(std::move(otv), "blk").validate(), "");
+  auto named = [](std::string_view name) {
+    std::vector<CifTable> tv;
+    tv.push_back(make_table({ "_a.x" }, { { CifValue::generic("1") } }));
+    return CifFrame(std::move(tv), std::string(name));
+  };
+
+  for (std::string_view name: { "a b", "a\nb", "\xed\x95\x9c", "a\177b" }) {
+    EXPECT_PRED2(str_case_contains, named(name).validate(true),
+                 "invalid cif frame name")
+        << "name: " << name;
+    EXPECT_EQ(named(name).validate(false), "") << "name: " << name;
+  }
+
+  for (std::string_view name: { "blk", "" })
+    EXPECT_EQ(named(name).validate(true), "") << "name: " << name;
 }
 
 TEST(CifTableValidateTest, RejectsMalformed) {
   EXPECT_PRED2(
       str_case_contains,
-      make_table({ "bad key" }, { { CifValue::generic("1") } }).validate(),
+      make_table({ "bad key" }, { { CifValue::generic("1") } }).validate(true),
       "invalid cif key");
+
+  for (std::string_view key: { "_", "a.x", "_a.\xed\x95\x9c", "_a\177b" }) {
+    CifTable table = make_table({ key }, { { CifValue::generic("1") } });
+    EXPECT_PRED2(str_case_contains, table.validate(true), "invalid cif key")
+        << "key: " << key;
+    EXPECT_EQ(table.validate(false), "") << "key: " << key;
+  }
 
   EXPECT_PRED2(str_case_contains,
                make_table(
@@ -1361,16 +1425,17 @@ TEST(CifTableValidateTest, RejectsMalformed) {
                        "_a", "_a"
   },
                    { { CifValue::generic("1"), CifValue::generic("2") } })
-                   .validate(),
+                   .validate(false),
                "duplicate");
 
   EXPECT_PRED2(
       str_case_contains,
-      make_table({ "_a", "_b" }, { { CifValue::generic("1") } }).validate(),
+      make_table({ "_a", "_b" }, { { CifValue::generic("1") } }).validate(false),
       "inconsistent");
 
-  EXPECT_EQ(make_table({ "_a.x" }, { { CifValue::generic("1") } }).validate(),
-            "");
+  EXPECT_EQ(
+      make_table({ "_a.x" }, { { CifValue::generic("1") } }).validate(true),
+      "");
 }
 
 TEST(CifBlockValidateTest, RejectsMalformed) {
@@ -1391,17 +1456,17 @@ TEST(CifBlockValidateTest, RejectsMalformed) {
   std::vector<CifFrame> ok;
   ok.push_back(save("one"));
   ok.push_back(save("two"));
-  EXPECT_EQ(block(std::move(ok)).validate(), "");
+  EXPECT_EQ(block(std::move(ok)).validate(true), "");
 
   std::vector<CifFrame> dup;
   dup.push_back(save("dup"));
   dup.push_back(save("dup"));
-  EXPECT_PRED2(str_case_contains, block(std::move(dup)).validate(),
+  EXPECT_PRED2(str_case_contains, block(std::move(dup)).validate(false),
                "duplicate save frame");
 
   std::vector<CifFrame> unnamed;
   unnamed.push_back(save(""));
-  EXPECT_PRED2(str_case_contains, block(std::move(unnamed)).validate(),
+  EXPECT_PRED2(str_case_contains, block(std::move(unnamed)).validate(false),
                "empty name");
 
   // A malformed table inside a save frame is reported recursively, tagged with
@@ -1413,7 +1478,7 @@ TEST(CifBlockValidateTest, RejectsMalformed) {
         make_table({ "_s.y", "_s.y" }, { { CifValue::generic("2") } }));
     bad_save.emplace_back(std::move(tv), "sf");
   }
-  std::string bad_save_err = block(std::move(bad_save)).validate();
+  std::string bad_save_err = block(std::move(bad_save)).validate(false);
   EXPECT_PRED2(str_case_contains, bad_save_err, "duplicate cif key");
   EXPECT_PRED2(str_case_contains, bad_save_err, "in save frame sf");
 }

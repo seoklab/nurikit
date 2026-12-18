@@ -76,9 +76,7 @@ jobs:
           cmakeVersion: "~3.22.0" # for Ubuntu 22.04
 
       - if: ${{ matrix.language == 'c-cpp' }}
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.9"
+        uses: ./.github/actions/setup-python
 
       - if: ${{ matrix.language == 'c-cpp' }}
         run: .github/scripts/setup-deps.sh
