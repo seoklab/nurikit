@@ -1,0 +1,26 @@
+#
+# Project NuriKit - Copyright 2026 SNU Compbio Lab.
+# SPDX-License-Identifier: Apache-2.0
+#
+
+name: setup-python
+description: >-
+  Put the oldest supported Python on PATH for every later step, as a venv on a
+  uv-managed interpreter. The venv is seeded with pip and lives outside the
+  workspace.
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v10.4.2
+      with:
+        python-version: "3.9"
+        activate-environment: true
+        venv-path: ${{ runner.temp }}/venv
+      env:
+        UV_VENV_SEED: "1"
+
+    # XXX: setup-uv exports UV_PYTHON to every later step, which breaks
+    # uv-based actions that need a newer interpreter.
+    - shell: bash
+      run: echo "UV_PYTHON=" >>"$GITHUB_ENV"

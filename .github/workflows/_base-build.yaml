@@ -35,13 +35,11 @@ jobs:
           # Ubuntu 22.04
           cmakeVersion: "~3.22.0"
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.9"
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-python
 
       - run: pip install pybind11-stubgen numpy
-
-      - uses: actions/checkout@v7
 
       - if: ${{ !inputs.skip-ccache }}
         uses: ./.github/actions/ccache
