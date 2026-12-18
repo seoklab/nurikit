@@ -91,6 +91,21 @@ def test_read_cif(test_data: Path):
     assert nonexistent is None
 
 
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("data_a\x7fb\n_x.y 1\n", ["a\x7fb"]),
+        ("data_ok\n_x.y 1\ndata_a\x7fb\n_x.y 2\n", ["ok", "a\x7fb"]),
+    ],
+)
+def test_read_cif_control_char_in_heading(
+    tmp_path: Path, text: str, names: list[str]
+):
+    path = tmp_path / "t.cif"
+    path.write_text(text)
+    assert [block.name for block in read_blocks(path)] == names
+
+
 def test_read_cif_temporary(test_data: Path):
     data = next(read_blocks(test_data / "1a8o.cif")).data
     assert data.name == "1A8O"

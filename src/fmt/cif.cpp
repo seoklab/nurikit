@@ -87,13 +87,13 @@ using internal::SIter;
 // NOLINTBEGIN(readability-identifier-naming)
 namespace parser {
 // terminals
-constexpr auto non_blank_char = x3::char_ - (' ' | x3::cntrl);
+constexpr auto non_blank_char = x3::char_ - x3::space;
 constexpr auto cif_delim = x3::space | x3::eoi;
 
 constexpr auto single_quote_end = x3::raw['\'' >> cif_delim];
 constexpr auto double_quote_end = x3::raw['"' >> cif_delim];
 
-constexpr auto tag = x3::raw['_' >> +non_blank_char] >> x3::omit[cif_delim];
+constexpr auto tag = x3::raw['_' >> +non_blank_char];
 
 const struct simple_keyword_heading_: public x3::symbols<CifToken> {
   simple_keyword_heading_() {
@@ -137,11 +137,8 @@ constexpr auto numeric = (num_float | num_integer)
 }  // namespace parser
 // NOLINTEND(readability-identifier-naming)
 
-// all control characters + space + reserved characters ($_[])
 // ';' will be handled separately
-constexpr absl::CharSet kSpecialChars = absl::CharSet::Range(0, 32)
-                                        | absl::CharSet::Char(127)
-                                        | absl::CharSet("$_[]");
+constexpr absl::CharSet kSpecialChars { "$_[]" };
 
 }  // namespace
 

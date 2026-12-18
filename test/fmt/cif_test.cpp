@@ -180,6 +180,23 @@ TEST_F(CifLexerTest, UnmatchedQuotes) {
   };
 }
 
+TEST_F(CifLexerTest, ControlCharacters) {
+  set_data({
+      "data_a\177b",
+      "DATA_\001",
+      "save_a\037b",
+      "_t\177x \177abc",
+  });
+
+  expected_ = {
+    {  "a\177b",  CifToken::kData },
+    {    "\001",  CifToken::kData },
+    {  "a\037b",  CifToken::kSave },
+    { "_t\177x",   CifToken::kTag },
+    { "\177abc", CifToken::kValue },
+  };
+}
+
 TEST_F(CifLexerTest, TextField) {
   set_data({
       "data_verbatim_test",
@@ -775,6 +792,21 @@ data_publication
   EXPECT_PRED2(str_case_contains, block.error_msg(), "unterminated quote");
 }
 
+TEST(CifParseTest, HeadingAfterPendingTag) {
+  std::stringstream data;
+  data.str("data_ok\n_x.y\ndata_a\177b\n_z.w 2\n");
+  CifParser parser(data);
+
+  ParseResult<CifBlock> first = parser.next();
+  ASSERT_TRUE(first) << first.error_msg();
+  EXPECT_EQ(first->name(), "ok");
+
+  ParseResult<CifBlock> second = parser.next();
+  ASSERT_TRUE(second) << second.error_msg();
+  EXPECT_EQ(second->name(), "a\177b");
+  EXPECT_EQ(second->data().total_cols(), 1);
+}
+
 TEST(CifParseTest, NonAsciiTag) {
   std::stringstream data;
   data.str("data_blk\n_a.\xed\x95\x9c 1\n");
@@ -899,6 +931,7 @@ TEST(CifWriteValueTest, Quoted) {
   EXPECT_EQ(write_value(CifValue::generic(".")), "'.'");
   // reserved words
   EXPECT_EQ(write_value(CifValue::generic("data_x")), "'data_x'");
+  EXPECT_EQ(write_value(CifValue::generic("data_a\177b")), "'data_a\177b'");
   EXPECT_EQ(write_value(CifValue::generic("loop_")), "'loop_'");
   EXPECT_EQ(write_value(CifValue::generic("GLOBAL_")), "'GLOBAL_'");
 }
@@ -946,6 +979,8 @@ TEST(CifWriteValueTest, RoundTrip) {
                              "?",
                              ".",
                              "data_x",
+                             "data_a\177b",
+                             "\177abc",
                              "loop_",
                              "a' b",
                              "a\" b",
