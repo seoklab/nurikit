@@ -31,6 +31,8 @@ jobs:
     with:
       files-changed-only: false
 
+  # Published artifacts come from clean builds: every cache in a workflow
+  # called from here is gated on skip-ccache.
   test:
     uses: ./.github/workflows/_test-and-coverage.yaml
     with:
