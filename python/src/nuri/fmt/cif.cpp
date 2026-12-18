@@ -499,16 +499,17 @@ py::str write_cif_from_block(const PyCifBlock &block, bool align) {
       << "global_ blocks are a STAR feature; output will be an invalid CIF 1.1 "
          "file";
 
-  std::string out;
-  if (!write_cif_block(out, block.block(), align))
+  std::string out = block.block().validate(true);
+  if (!out.empty() || !write_cif_block(out, block.block(), align))
     throw py::value_error(out);
 
   return py::str(out);
 }
 
 py::str write_cif_from_frame(const PyCifFrame &frame, bool align) {
-  std::string out;
-  if (!write_cif_frame(out, *frame, internal::CifFrame::Type::kData, align))
+  std::string out = (*frame).validate(true);
+  if (!out.empty()
+      || !write_cif_frame(out, *frame, internal::CifFrame::Type::kData, align))
     throw py::value_error(out);
 
   return py::str(out);
@@ -788,7 +789,8 @@ Serialize a CIF frame to a CIF 1.1 string.
 :param align: Whether to pad the columns of ``loop_`` tables so that values
   line up. Defaults to ``False``.
 :return: The serialized CIF string.
-:raises ValueError: If a value cannot be represented in CIF 1.1.
+:raises ValueError: If a name or column key is not printable ASCII without
+  spaces, or a value cannot be represented in CIF 1.1.
 )doc")
       .def("write", write_cif_from_block, py::arg("block"),
            py::arg("align") = false, R"doc(
@@ -798,7 +800,8 @@ Serialize a CIF block to a CIF 1.1 string.
 :param align: Whether to pad the columns of ``loop_`` tables so that values
   line up. Defaults to ``False``.
 :return: The serialized CIF string.
-:raises ValueError: If a value cannot be represented in CIF 1.1.
+:raises ValueError: If a name or column key is not printable ASCII without
+  spaces, or a value cannot be represented in CIF 1.1.
 
 .. note::
   A ``global_`` block (only ever produced by the parser, from a STAR file) is

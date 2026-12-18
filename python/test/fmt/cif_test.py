@@ -282,6 +282,16 @@ def test_write_cif_align(tmp_path: Path):
         assert _read_one(out).data.as_ddl2_dict() == expected
 
 
+def test_write_cif_bad_parsed_name(tmp_path: Path):
+    path = tmp_path / "t.cif"
+    path.write_text("data_a\x7fb\n_x.y 1\n")
+    block = next(read_blocks(path))
+    with pytest.raises(ValueError, match="Invalid CIF frame name"):
+        write(block)
+    with pytest.raises(ValueError, match="Invalid CIF frame name"):
+        write(block.data)
+
+
 def test_write_cif_unrepresentable():
     block = Block(Frame("x", [Table(["a"], [["line\n;bad"]])]))
     with pytest.raises(ValueError, match="';'"):
