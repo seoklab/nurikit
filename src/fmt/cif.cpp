@@ -320,10 +320,10 @@ bool is_valid_cif_key(std::string_view key) {
 }
 }  // namespace
 
-std::string CifTable::validate() const {
+std::string CifTable::validate(bool strict) const {
   absl::flat_hash_set<std::string_view> seen;
   for (const std::string &key: keys_) {
-    if (!is_valid_cif_key(key))
+    if (strict && !is_valid_cif_key(key))
       return absl::StrCat("Invalid CIF key: ", key);
     if (!seen.insert(key).second)
       return absl::StrCat("Duplicate CIF key: ", key);
@@ -350,15 +350,14 @@ CifFrame::CifFrame(std::vector<CifTable> &&tables, std::string &&name)
   }
 }
 
-std::string CifFrame::validate(bool recursive) const {
-  // Each table is internally consistent (valid, unique keys; one value per
-  // key).
-  if (recursive) {
-    for (const CifTable &table: tables_) {
-      std::string err = table.validate();
-      if (!err.empty())
-        return err;
-    }
+std::string CifFrame::validate(bool strict) const {
+  if (strict && !absl::c_all_of(name_, absl::ascii_isgraph))
+    return absl::StrCat("Invalid CIF frame name: ", name_);
+
+  for (const CifTable &table: tables_) {
+    std::string err = table.validate(strict);
+    if (!err.empty())
+      return err;
   }
 
   // Keys must also be unique across the whole frame.
@@ -374,20 +373,16 @@ std::string CifFrame::validate(bool recursive) const {
   return "";
 }
 
-std::string CifBlock::validate(bool recursive) const {
-  if (recursive) {
-    std::string err = frame_.validate();
-    if (!err.empty())
-      return err;
-  }
+std::string CifBlock::validate(bool strict) const {
+  std::string err = frame_.validate(strict);
+  if (!err.empty())
+    return err;
 
   absl::flat_hash_set<std::string_view> seen;
   for (const CifFrame &save: save_) {
-    if (recursive) {
-      std::string err = save.validate();
-      if (!err.empty())
-        return absl::StrCat(err, " in save frame ", save.name());
-    }
+    err = save.validate(strict);
+    if (!err.empty())
+      return absl::StrCat(err, " in save frame ", save.name());
 
     if (save.name().empty())
       return "Save frame with empty name";
@@ -556,7 +551,7 @@ ParseResult<internal::CifBlock> CifParser::next() {
   if (!block)
     return block;
 
-  std::string err = block->validate();
+  std::string err = block->validate(false);
   if (!err.empty())
     return error(err);
 

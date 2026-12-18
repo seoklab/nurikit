@@ -248,7 +248,7 @@ namespace internal {
 
     bool empty() const { return keys_.empty() || rows_.empty(); }
 
-    std::string validate() const;
+    std::string validate(bool strict) const;
 
   private:
     std::vector<std::string> keys_;
@@ -322,7 +322,7 @@ namespace internal {
       return tables_[tbl].col(col);
     }
 
-    std::string validate(bool recursive = true) const;
+    std::string validate(bool strict) const;
 
   private:
     std::string name_;
@@ -348,7 +348,7 @@ namespace internal {
 
     Type type() const { return type_; }
 
-    std::string validate(bool recursive = true) const;
+    std::string validate(bool strict) const;
 
   private:
     CifFrame frame_;
@@ -498,8 +498,8 @@ extern bool write_cif_table(std::string &out, const internal::CifTable &table,
  * @brief Serialize a CIF frame, appending to @p out.
  *
  * Emits a @c data_, @c save_, or @c global_ heading followed by each table. The
- * frame is @b not validated; pass a frame that satisfies
- * internal::CifFrame::validate (e.g. one built through the public API).
+ * frame is @b not validated; pass a frame that satisfies strict
+ * internal::CifFrame::validate.
  *
  * @param out the buffer to append to. On error, it is overwritten with the
  *        error message.
@@ -518,8 +518,8 @@ write_cif_frame(std::string &out, const internal::CifFrame &frame,
  * @brief Serialize a CIF block (a data or global block plus its save frames),
  *        appending to @p out.
  *
- * The block is @b not validated; pass a block that satisfies
- * internal::CifBlock::validate (e.g. one built through the public API).
+ * The block is @b not validated; pass a block that satisfies strict
+ * internal::CifBlock::validate.
  *
  * @param out the buffer to append to. On error, it is overwritten with the
  *        error message.

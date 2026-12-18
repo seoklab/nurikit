@@ -214,6 +214,19 @@ def test_write_cif_frame(tmp_path: Path):
     assert _read_one(out).data.name == "f"
 
 
+def test_cif_frame_bad_name():
+    with pytest.raises(ValueError, match="Invalid CIF frame name"):
+        Frame("a b", [Table(["a.x"], [["1"]])])
+
+
+def test_cif_frame_bad_parsed_table(tmp_path: Path):
+    path = tmp_path / "t.cif"
+    path.write_text("data_ok\n_x.\ud55c 1\n", encoding="utf-8")
+    table = next(read_blocks(path)).data[0]
+    with pytest.raises(ValueError, match="Invalid CIF key"):
+        Frame("ok", [table])
+
+
 def test_cif_block_bad_save_frames():
     data = Frame("d", [Table(["a.x"], [["1"]])])
     s1 = Frame("s", [Table(["s.y"], [["2"]])])

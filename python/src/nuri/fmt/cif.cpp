@@ -170,7 +170,7 @@ internal::CifTable build_cif_table(const CifKeys &keys, const CifRows &rows,
       table.add_data(py_to_cif_value(row[j], formats[j]));
   }
 
-  std::string err = table.validate();
+  std::string err = table.validate(true);
   if (!err.empty())
     throw py::value_error(err);
 
@@ -273,9 +273,7 @@ public:
 
     owned_.emplace(std::move(ts), std::move(name));
 
-    // Each table was already validated by its PyCifTable; only the frame-level
-    // invariant (keys unique across tables) remains.
-    std::string err = owned_->validate(false);
+    std::string err = owned_->validate(true);
     if (!err.empty())
       throw py::value_error(err);
   }
@@ -345,9 +343,7 @@ PyCifBlock build_cif_block(const PyCifFrame &data,
   internal::CifBlock block(clone_cif_frame(*data), std::move(saves),
                            internal::CifBlock::Type::kData);
 
-  // The frames were validated when their PyCifFrame wrappers were built; only
-  // the block-level invariant (save-frame names) remains.
-  std::string err = block.validate(false);
+  std::string err = block.validate(true);
   if (!err.empty())
     throw py::value_error(err);
 
@@ -646,7 +642,8 @@ Construct a CIF frame (data block body or save frame) from tables.
 
 :param name: The frame name.
 :param tables: The tables that make up the frame.
-:raises ValueError: If a column key is duplicated across the tables.
+:raises ValueError: If the name or a column key is not printable ASCII without
+  spaces, or a column key is duplicated across the tables.
 )doc");
   add_sequence_interface(cf, &PyCifFrame::size, &PyCifFrame::get,
                          &PyCifFrame::iter);
@@ -688,7 +685,8 @@ Construct a CIF block.
 
 :param data: The main frame of the block; its name is used as the block name.
 :param save: The save frames contained in the block.
-:raises ValueError: If a save frame has an empty name or two share a name.
+:raises ValueError: If a frame holds a name or column key that is not printable
+  ASCII without spaces, a save frame has an empty name, or two share a name.
 )doc");
   cb.def_property_readonly("name", &PyCifBlock::name)
       .def_property_readonly("is_global", &PyCifBlock::is_global);
