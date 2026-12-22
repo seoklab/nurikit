@@ -52,15 +52,13 @@ before making changes.
 pre-commit hooks must run at every commit. If they do not, run
 `pre-commit install --install-hooks --overwrite` to fix it.
 
-Use `ninja` generator for faster compilation.
-
 Below, `<variant>` is a preset defined in `CMakePresets.json`; `<build>` is
 its build dir, `build/<variant>`. Each build stages its own importable
 package at `<build>/python/src/nuri`. Use:
 
-- `coverage` for local development and debugging,
-- `optdebug` for oracle comparisons and scratch drivers (DCHECK and Eigen
-  asserts on, `-O3`, no fast-math),
+- `optdebug` for local development, oracle comparisons, and scratch drivers,
+- `debug` for stepping in a debugger,
+- `coverage` for coverage reports,
 - `sanitizer` for memory and UB safety, and
 - `reldeb` for performance profiling.
 
