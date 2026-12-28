@@ -45,6 +45,7 @@ runs:
       with:
         activate-environment: true
         venv-path: ${{ runner.temp }}/venv
+        enable-cache: false
       env:
         UV_VENV_SEED: "1"
 
