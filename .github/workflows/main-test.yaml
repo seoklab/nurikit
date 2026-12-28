@@ -9,8 +9,12 @@ on:
   push:
     branches:
       - main
+      - "release/**/*"
     paths:
+      - ".github/actions/**"
+      - ".github/ubsanignore.txt"
       - ".github/workflows/main-test.yaml"
+      - ".github/workflows/_check-want.yaml"
       - ".github/workflows/_test-and-coverage.yaml"
       - ".github/workflows/_run-clang-tools.yaml"
       - "cmake/**"
@@ -18,12 +22,12 @@ on:
       - "scripts/**"
       - "src/**"
       - "test/**"
-      - "python/include/**"
-      - "python/src/**"
-      - "python/test/**"
+      - "python/**"
       - "third-party/**"
-      - ".clang-*"
-      - "CMakeLists.txt"
+      - "**/.clang-*"
+      - "**/CMakeLists.txt"
+      - pyproject.toml.in
+      - .python-version
 
 defaults:
   run:
