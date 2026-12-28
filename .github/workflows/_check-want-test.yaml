@@ -33,16 +33,18 @@ jobs:
         id: checkout
         if: ${{ !github.event.pull_request.draft && (!inputs.skip-bots || !endsWith(github.triggering_actor, '[bot]')) }}
         with:
-          fetch-depth: 0
+          fetch-depth: 2
 
       - name: Test commit message
         if: ${{ steps.checkout.outcome == 'success' }}
         id: test-commit-msg
         run: |
+          # XXX: a pull request checks out the merge commit, whose second parent
+          # is the PR head. Same rule in .github/scripts/wheel-targets.sh.
           if [[ ${{ github.event_name }} == pull_request ]]; then
-            msg="$(git log --no-merges --format=%B -n 1 HEAD)"
+            msg="$(git log --format=%B -n 1 HEAD^2)"
           else
-            msg="git log --format=%B -n 1 HEAD"
+            msg="$(git log --format=%B -n 1 HEAD)"
           fi
 
           if grep -Eq "\[(skip $keyword|$keyword skip)\]" <<< "$msg"; then
