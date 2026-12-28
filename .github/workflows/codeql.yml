@@ -13,7 +13,8 @@ name: "CodeQL"
 
 on:
   push:
-    branches: ["main", "release/**", "v*"]
+    branches: ["main", "release/**/*"]
+    tags: ["v*"]
   schedule:
     - cron: "0 1 * * 1"
 
@@ -71,15 +72,9 @@ jobs:
       # 📚 See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun
 
       - if: ${{ matrix.language == 'c-cpp' }}
-        uses: lukka/get-cmake@latest
+        uses: ./.github/actions/toolchain
         with:
-          cmakeVersion: "~3.22.0" # for Ubuntu 22.04
-
-      - if: ${{ matrix.language == 'c-cpp' }}
-        uses: ./.github/actions/setup-python
-
-      - if: ${{ matrix.language == 'c-cpp' }}
-        run: .github/scripts/setup-deps.sh
+          python: true
 
       - if: ${{ matrix.language == 'c-cpp' }}
         run: |

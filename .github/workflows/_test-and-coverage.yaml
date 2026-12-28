@@ -29,22 +29,14 @@ jobs:
     if: ${{ !endsWith(github.triggering_actor, '[bot]') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: lukka/get-cmake@latest
-        with:
-          cmakeVersion: "~3.22.0" # for Ubuntu 22.04
-
       - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/setup-python
-
-      - run: pip install sphinx
-
-      - if: ${{ !inputs.skip-ccache }}
-        uses: ./.github/actions/ccache
+      - uses: ./.github/actions/toolchain
         with:
-          key: coverage
-
-      - run: .github/scripts/setup-deps.sh
+          python: true
+          pip: sphinx
+          ccache: ${{ !inputs.skip-ccache }}
+          ccache-key: coverage
 
       - name: Configure
         run: |
@@ -70,7 +62,6 @@ jobs:
           verbose: true
 
   test-build:
-    # runs-on: ubuntu-latest
     runs-on: [self-hosted, sandbox]
 
     env:
@@ -80,17 +71,12 @@ jobs:
       UBSAN_OPTIONS: suppressions=${{ github.workspace }}/.github/ubsanignore.txt print_stacktrace=1
 
     steps:
-      # - run: sudo apt-get install -y libeigen3-dev
-
-      # - uses: lukka/get-cmake@latest
-      #   with:
-      #     cmakeVersion: "~3.18.0" # required for gtest DISCOVERY_MODE
-
       - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/setup-python
-
-      - run: pip install sphinx
+      - uses: ./.github/actions/toolchain
+        with:
+          python: true
+          pip: sphinx
 
       - name: Setup LD_PRELOAD for UBSan
         run: |

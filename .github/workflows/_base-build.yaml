@@ -30,23 +30,14 @@ jobs:
       version: ${{ steps.extract-version.outputs.version }}
 
     steps:
-      - uses: lukka/get-cmake@latest
-        with:
-          # Ubuntu 22.04
-          cmakeVersion: "~3.22.0"
-
       - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/setup-python
-
-      - run: pip install pybind11-stubgen numpy
-
-      - if: ${{ !inputs.skip-ccache }}
-        uses: ./.github/actions/ccache
+      - uses: ./.github/actions/toolchain
         with:
-          key: sdist
-
-      - run: .github/scripts/setup-deps.sh
+          python: true
+          pip: pybind11-stubgen numpy
+          ccache: ${{ !inputs.skip-ccache }}
+          ccache-key: sdist
 
       # Remove once pybind/pybind11-stubgen#280 is released.
       - name: Patch pybind11-stubgen for union-member imports
@@ -123,21 +114,14 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - uses: lukka/get-cmake@latest
-        with:
-          # Ubuntu 22.04 uses 3.22
-          # Automatic ctest parallelism from 3.29
-          cmakeVersion: "~3.29"
-
       - uses: actions/checkout@v7
 
-      - if: ${{ !inputs.skip-ccache }}
-        uses: ./.github/actions/ccache
+      - uses: ./.github/actions/toolchain
         with:
-          key: build-lib-${{ matrix.os }}
-          container: ${{ matrix.os == 'linux' }}
-
-      - run: .github/scripts/setup-deps.sh
+          ccache: ${{ !inputs.skip-ccache }}
+          ccache-key: build-lib-${{ matrix.os }}
+          ccache-container: ${{ matrix.os == 'linux' }}
+          cmake-version: "~3.29" # automatic ctest parallelism
 
       - uses: actions/download-artifact@v8
         with:
