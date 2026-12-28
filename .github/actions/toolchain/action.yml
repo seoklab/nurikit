@@ -1,0 +1,104 @@
+#
+# Project NuriKit - Copyright 2026 SNU Compbio Lab.
+# SPDX-License-Identifier: Apache-2.0
+#
+
+name: toolchain
+description: >-
+  Prepare a runner to configure and build NuriKit. Python and ccache are opt-in;
+  cmake and the brew dependencies are installed on GitHub-hosted runners only.
+  Call after checkout.
+
+inputs:
+  python:
+    description: >-
+      Put the Python pinned in .python-version on PATH for every later step, as
+      a venv on a uv-managed interpreter. The venv is seeded with pip and lives
+      outside the workspace.
+    default: "false"
+  pip:
+    description: "Packages to pip install into that venv, separated by spaces"
+    default: ""
+  ccache:
+    description: >-
+      Point every later cmake/pip step at ccache and persist its directory
+      across runs
+    default: "false"
+  ccache-key:
+    description: "Cache key, one per job and matrix leg"
+    default: ""
+  ccache-container:
+    description: >-
+      The compiler runs inside a container, which installs ccache itself (see
+      .github/scripts/build-lib.sh and the cibuildwheel before-all in
+      pyproject.toml.in); only the directory is cached here
+    default: "false"
+  cmake-version:
+    description: "cmake version spec for lukka/get-cmake"
+    default: "~3.22.0" # Ubuntu 22.04
+
+runs:
+  using: composite
+  steps:
+    - if: ${{ inputs.python == 'true' }}
+      uses: astral-sh/setup-uv@v10.4.2
+      with:
+        activate-environment: true
+        venv-path: ${{ runner.temp }}/venv
+      env:
+        UV_VENV_SEED: "1"
+
+    - if: ${{ inputs.python == 'true' && inputs.pip != '' }}
+      shell: bash
+      run: |
+        read -ra args <<<"$PACKAGES"
+        pip install "${args[@]}"
+      env:
+        PACKAGES: ${{ inputs.pip }}
+
+    - if: ${{ inputs.ccache == 'true' }}
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/ccache"
+        {
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache"
+          echo "CCACHE_MAXSIZE=500M"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+        } >>"$GITHUB_ENV"
+
+    # Ubuntu's ccache 4.9 rejects -fprofile-update (coverage build); the
+    # action's binary is 4.13. The v1.2 tag lacks the install input.
+    - if: ${{ inputs.ccache == 'true' && inputs.ccache-container != 'true' }}
+      uses: hendrikmuhs/ccache-action@v1.2.24
+      with:
+        key: ${{ inputs.ccache-key }}
+        install: binary
+
+    - if: ${{ inputs.ccache == 'true' && inputs.ccache-container == 'true' }}
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ccache-${{ inputs.ccache-key }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.ccache-key }}-
+
+    - if: ${{ runner.environment == 'github-hosted' }}
+      uses: lukka/get-cmake@latest
+      with:
+        cmakeVersion: ${{ inputs.cmake-version }}
+
+    - if: ${{ runner.environment == 'github-hosted' }}
+      shell: bash
+      run: |
+        if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+        fi
+
+        brew update || true
+
+        brew install eigen@3 boost spectra
+        brew link --force --overwrite eigen@3
+
+        echo "CMAKE_PREFIX_PATH=${HOMEBREW_PREFIX:?}" >>"$GITHUB_ENV"
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_INSTALL_CLEANUP: "1"

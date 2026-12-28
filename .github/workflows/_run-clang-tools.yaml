@@ -25,15 +25,11 @@ jobs:
     if: ${{ inputs.files-changed-only }}
 
     steps:
-      - uses: lukka/get-cmake@latest
-        with:
-          cmakeVersion: "~3.22.0" # for Ubuntu 22.04
-
       - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/setup-python
-
-      - run: .github/scripts/setup-deps.sh
+      - uses: ./.github/actions/toolchain
+        with:
+          python: true
 
       - name: Configure with cmake
         run: |
@@ -74,7 +70,9 @@ jobs:
 
       - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/setup-python
+      - uses: ./.github/actions/toolchain
+        with:
+          python: true
 
       - name: Configure with cmake
         run: |
