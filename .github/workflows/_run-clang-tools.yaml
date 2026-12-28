@@ -96,15 +96,18 @@ jobs:
             -DNURI_PREBUILT_ABSL=ON \
             -S . -B build -G Ninja
 
-      - name: Run clang tools to all files
+      - if: ${{ runner.environment == 'github-hosted' }}
+        name: Install clang tools
         run: |
-          # wget https://apt.llvm.org/llvm.sh
-          # chmod +x llvm.sh
+          wget -O "$RUNNER_TEMP/llvm.sh" https://apt.llvm.org/llvm.sh
+          chmod +x "$RUNNER_TEMP/llvm.sh"
 
-          # VERS=${{ inputs.version }}
-          # sudo ./llvm.sh $VERS
-          # sudo apt-get install -y clang-tidy-$VERS clang-format-$VERS
-          # sudo ln -sf clang-tidy-$VERS /usr/bin/clang-tidy
-          # sudo ln -sf clang-format-$VERS /usr/bin/clang-format
+          sudo "$RUNNER_TEMP/llvm.sh" "$VERS"
+          sudo apt-get install -y "clang-tidy-$VERS" "clang-format-$VERS"
+          sudo ln -sf "clang-tidy-$VERS" /usr/bin/clang-tidy
+          sudo ln -sf "clang-format-$VERS" /usr/bin/clang-format
+        env:
+          VERS: ${{ inputs.version }}
 
-          ./scripts/run_clang_tools.sh -c -j24
+      - name: Run clang tools to all files
+        run: ./scripts/run_clang_tools.sh -c -j24
