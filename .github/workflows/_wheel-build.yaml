@@ -68,7 +68,7 @@ jobs:
         env:
           python: ${{ inputs.python }}
 
-      - uses: pypa/cibuildwheel@v3.4.1
+      - uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_BUILD: ${{ inputs.python }}
           CIBW_ARCHS: "all"
