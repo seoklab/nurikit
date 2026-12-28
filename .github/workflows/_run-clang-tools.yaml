@@ -77,17 +77,10 @@ jobs:
 
   format-and-lint-all:
     needs: check-files
-    # runs-on: ubuntu-latest
     runs-on: [self-hosted, sandbox]
     if: ${{ !cancelled() && (!inputs.files-changed-only || needs.check-files.outputs.config-changed == 'true') }}
 
     steps:
-      # - run: sudo apt-get install -y libeigen3-dev
-
-      # - uses: lukka/get-cmake@latest
-      #   with:
-      #     cmakeVersion: "~3.22.0" # for Ubuntu 22.04
-
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/toolchain

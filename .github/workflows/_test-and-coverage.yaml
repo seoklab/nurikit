@@ -62,7 +62,6 @@ jobs:
           verbose: true
 
   test-build:
-    # runs-on: ubuntu-latest
     runs-on: [self-hosted, sandbox]
 
     env:
@@ -72,12 +71,6 @@ jobs:
       UBSAN_OPTIONS: suppressions=${{ github.workspace }}/.github/ubsanignore.txt print_stacktrace=1
 
     steps:
-      # - run: sudo apt-get install -y libeigen3-dev
-
-      # - uses: lukka/get-cmake@latest
-      #   with:
-      #     cmakeVersion: "~3.18.0" # required for gtest DISCOVERY_MODE
-
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/toolchain
