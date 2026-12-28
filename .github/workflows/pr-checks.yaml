@@ -89,7 +89,13 @@ jobs:
 
   conclusion:
     # commitlint is advisory only
-    needs: [test-and-coverage, test-build-wheels, run-clang-tools]
+    needs:
+      - check-want-test
+      - check-want-lint
+      - check-files
+      - test-and-coverage
+      - test-build-wheels
+      - run-clang-tools
     runs-on: ubuntu-latest
     if: ${{ always() }}
     steps:
