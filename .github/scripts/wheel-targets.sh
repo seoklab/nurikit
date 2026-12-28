@@ -33,7 +33,7 @@ function select-targets() {
 	fi
 
 	# XXX: a pull request checks out the merge commit, whose second parent is
-	# the PR head. Same rule in .github/workflows/_check-want-test.yaml.
+	# the PR head. Same rule in .github/workflows/_check-want.yaml.
 	if [[ ${GITHUB_EVENT_NAME-} = pull_request ]]; then
 		msg="$(git log --format=%B -n 1 HEAD^2)"
 	else
